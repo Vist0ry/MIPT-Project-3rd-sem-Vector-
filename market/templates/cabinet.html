@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from 'card.html' import info %}
+{% block title %}Мой трекер{% endblock %}
+{% block content %}
+<div class="intro">
+  <h1>Мой трекер</h1>
+  {% if total %}<a class="btn" href="/jobs">Найти вакансии</a>{% endif %}
+</div>
+{% if total %}<div class="tabs">
+  <a href="/cabinet" class="{{ 'chosen' if not state }}">Все · {{ total }}</a>
+  {% for stage in stages %}<a href="{{ url_for('pages.cabinet',stage=stage) }}" class="{{ 'chosen' if state==stage }}">{{ stage }} · {{ counts[stage] }}</a>{% endfor %}
+</div>{% endif %}
+{% for job in items %}
+  <article class="panel tracked" id="item-{{ job.id }}">
+    {{ info(job) }}
+    <div>
+      <form method="post" action="/cabinet/{{ job.id }}/edit">
+        {{ csrf() }}
+        <label>Этап<select name="status">{% for stage in stages %}<option {{ 'selected' if stage==job.status }}>{{ stage }}</option>{% endfor %}</select></label>
+        <label>Заметка<textarea name="note" rows="2" maxlength="500" placeholder="Например, уточнить график на встрече">{{ job.note }}</textarea></label>
+        <button class="small">Сохранить изменения</button>
+      </form>
+      <form class="remove" method="post" action="/cabinet/{{ job.id }}/delete">{{ csrf() }}<button class="danger small">Удалить</button></form>
+    </div>
+  </article>
+{% else %}
+  <div class="panel empty"><h2>{{ 'На этом этапе пока пусто' if state else 'Здесь появятся сохранённые вакансии' }}</h2>
+    {% if not state %}<a class="btn" href="/jobs">Найти вакансии</a>{% endif %}</div>
+{% endfor %}
+{% endblock %}

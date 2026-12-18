@@ -1,0 +1,15 @@
+{% macro info(job, chosen=()) %}
+<div class="summary">
+  <div class="meta">{{ job.location or 'Регион не указан' }} · {{ job.published|date_ru }}</div>
+  <h2>{{ job.title }}</h2>
+  <p>{{ job.company or 'Компания не указана' }}</p>
+  <div class="badges">
+    <span class="experience">{{ job.experience }}</span>
+    {% if job.skills %}{% for skill in job.skills.split(', ') %}
+    <span class="tag {{ 'picked' if skill in chosen }}">{{ skill }}</span>
+    {% endfor %}{% endif %}
+  </div>
+  <strong class="money">{{ job.salary|salary or 'Зарплата не указана' }}</strong>
+  <a class="source" href="{{ job.url }}" target="_blank" rel="noopener noreferrer">{{ providers[job.source] }} ↗</a>
+</div>
+{% endmacro %}

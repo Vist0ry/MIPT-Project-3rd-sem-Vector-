@@ -1,0 +1,97 @@
+{% extends 'base.html' %}
+{% from 'card.html' import info %}
+{% block title %}Вакансии{% endblock %}
+{% block content %}
+<div class="intro">
+  <h1>Поиск вакансий</h1>
+  <a class="demo-link" href="/jobs?source={{ source }}&amp;demo={{ 0 if sample else 1 }}">{{ 'К свежим вакансиям' if sample else 'Пример без интернета' }}</a>
+</div>
+<form class="panel filters" action="/jobs" id="search" data-max-skills="{{ max_skills }}">
+  <input type="hidden" name="apply" value="1">
+  {% if sample %}<input type="hidden" name="demo" value="1">{% endif %}
+  <div class="fields">
+    <label>Источник<select name="source">{% for key,label in providers.items() %}
+      <option value="{{ key }}" {{ 'selected' if key==source }}>{{ label }}{{ ' · удалённо' if key=='remote' }}</option>{% endfor %}</select>
+    </label>
+    <label>Профессия<select name="role">{% for key,pair in roles.items() %}
+      <option value="{{ key }}" {{ 'selected' if key==role }}>{{ pair[0] }}</option>{% endfor %}</select>
+    </label>
+    <div class="picker">
+      <span class="caption" id="skills-label">Навыки</span>
+      <details id="skills">
+        <summary aria-labelledby="skills-label picked"><span id="picked">{{ chosen|join(', ') or 'Любые навыки' }}</span></summary>
+        <div class="menu">
+          <div class="flex"><b id="total" aria-live="polite">Выбрано {{ chosen|length }} из {{ max_skills }}</b>
+            <button type="button" class="link" id="clear">Очистить</button></div>
+          <div class="groupgrid">
+            {% for title, entries in groups.items() %}
+            <fieldset><legend>{{ title }}</legend>
+              {% for skill in entries %}<label class="check"><input type="checkbox" name="skill" value="{{ skill }}" {{ 'checked' if skill in chosen }}>{{ skill }}</label>{% endfor %}
+            </fieldset>
+            {% endfor %}
+          </div>
+          <div class="flex"><button type="button" class="small" id="done">Готово</button></div>
+        </div>
+      </details>
+    </div>
+    {% for key,options in experiences.items() %}
+    <label data-for="{{ key }}" {{ 'hidden' if key!=source }}>{{ 'Требуемый опыт' if key=='ru' else 'Уровень должности' }}
+      <select name="experience" {{ 'disabled' if key!=source }}>{% for code,caption in options.items() %}
+        <option value="{{ code }}" {{ 'selected' if code==experience and source==key }}>{{ caption }}</option>
+      {% endfor %}</select>
+    </label>
+    {% endfor %}
+    <label>Опубликовано<select name="days">{% for n in (7,30,90) %}<option value="{{ n }}" {{ 'selected' if n==days }}>За {{ n }} дней</option>{% endfor %}</select></label>
+  </div>
+  <div class="controls">
+    <div class="rule" role="group" aria-label="Совпадение навыков">
+      <label><input type="radio" name="mode" value="any" {{ 'checked' if mode=='any' }}><span>Любой из навыков</span></label>
+      <label><input type="radio" name="mode" value="all" {{ 'checked' if mode=='all' }}><span>Все навыки</span></label>
+    </div>
+    <label class="check"><input type="checkbox" name="title" value="1" {{ 'checked' if title_only }}>Навыки в названии</label>
+    <label class="check"><input type="checkbox" name="paid" value="1" {{ 'checked' if paid }}>С зарплатой</label>
+    <a class="reset" href="/jobs{{ '?demo=1' if sample }}">Сбросить</a>
+    <button type="submit">{{ 'Показать' if sample else 'Найти' }}</button>
+  </div>
+  <div id="validation" role="alert" hidden>Выберите профессию или хотя бы один навык.</div>
+</form>
+{% set other = 'remote' if source == 'ru' else 'ru' %}
+{% set other_url = url_for('pages.jobs', source=other, skill=chosen, role=role, mode=mode, days=days, paid=paid|int, title=title_only|int, apply=1) %}
+<div id="job-results" aria-live="polite">
+{% if load_url %}
+  <div class="panel waiting" data-results="{{ load_url }}">
+    <h2>Идёт поиск · {{ providers[source] }}…</h2>
+    <p hidden></p>
+    <a href="{{ other_url }}">Искать на «{{ providers[other] }}»{% if experience %} без ограничения по опыту{% endif %} ↗</a>
+    <noscript><p><a href="{{ load_url }}">Загрузить результаты без JavaScript</a></p></noscript>
+  </div>
+{% else %}
+{% if sample %}<p class="notice warn">Пример по Python. Объявления могли закрыться.</p>{% endif %}
+{% if listing.warning %}<p class="notice warn">{{ listing.warning }}{% if listing.timestamp %} Данные могут быть неполными или устаревшими.{% endif %}</p>{% endif %}
+<div class="flex count"><h2>{% if listing.warning and not listing.timestamp %}Не удалось получить вакансии{% else %}Вакансии · {{ cards|length }}{% endif %}</h2>
+  <div class="meta">{{ providers[source] }} · {{ listing.origin }}{% if listing.timestamp %} от {{ listing.when }} МСК{% endif %}</div>
+</div>
+
+{% for job, saved, token in cards %}
+  <article class="panel offer">
+    {{ info(job, chosen) }}
+    {% if saved %}<a class="btn light" href="/cabinet">В трекере ✓</a>
+    {% else %}<form action="/save" method="post">{{ csrf() }}<input type="hidden" name="token" value="{{ token }}"><button>Сохранить</button></form>{% endif %}
+  </article>
+{% else %}
+  <div class="panel">
+    {% if listing.jobs %}
+      <h2>Нет совпадений</h2>
+      <p>Получено {{ listing.jobs|length }}. Попробуйте расширить поиск.</p>
+      <a href="{{ url_for('pages.jobs', source=source, skill=chosen, role=role if not chosen else '', days=90, mode='any', demo=sample|int) }}">Смягчить фильтры</a>
+    {% elif not listing.warning %}
+      <h2>Площадка вернула пустой список</h2><p>Попробуйте другую профессию или навык.</p>
+    {% else %}
+      <p>Повторите поиск или смените площадку.</p>
+    {% endif %}
+    {% if not sample %}<p><a href="{{ other_url }}">Искать на «{{ providers[other] }}»{% if experience %} без ограничения по опыту{% endif %} ↗</a></p>{% endif %}
+  </div>
+{% endfor %}
+{% endif %}
+</div>
+{% endblock %}

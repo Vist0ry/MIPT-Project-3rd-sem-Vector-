@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Аналитика{% endblock %} · Вектор</title>
+  <link rel="icon" href="/static/vector.svg">
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/forms.js"></script>
+</head>
+<body>
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
+<header>
+  <div class="wrap top">
+    <a class="brand" href="/"><img src="/static/vector.svg" width="36" height="36" alt="">Вектор</a>
+    <nav>
+      {% for link, label in [('/', 'Аналитика'), ('/jobs','Вакансии'), ('/cabinet','Мой трекер')] %}
+        <a href="{{ link }}" class="{{ 'active' if request.path == link }}">{{ label }}</a>
+      {% endfor %}
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+  {% for message in get_flashed_messages() %}<div class="notice" role="status">{{ message }}</div>{% endfor %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

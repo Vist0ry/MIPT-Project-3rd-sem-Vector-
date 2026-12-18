@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block content %}
+{% set last = history[-1] %}
+<div class="intro">
+  <div><h1>Зарплаты в IT</h1>
+    <p>Медианная зарплата в месяц по данным «Хабр Карьеры»</p>
+  </div>
+  <a class="btn" href="/jobs">Найти вакансии <span aria-hidden="true">↗</span></a>
+</div>
+<div class="tabs" aria-label="География">
+  {% for key, label in areas.items() %}
+    <a href="/?area={{ key }}" class="{{ 'chosen' if area == key }}">{{ label }}</a>
+  {% endfor %}
+</div>
+<section class="topgrid">
+  <article class="panel line">
+    <div class="flex">
+      <div>
+        <h2>Динамика зарплат</h2>
+        <p class="meta">{{ areas[area] }} · тыс. ₽ в месяц</p>
+      </div>
+      <a href="/history.csv" class="download">↓ Скачать CSV</a>
+    </div>
+    <div class="chart"><canvas id="trend" role="img" aria-label="Медианы по полугодиям. Данные в таблице ниже."></canvas></div>
+  </article>
+  <aside class="panel focus">
+    <div><span>{{ last.label }} · {{ areas[area] }}</span>
+      <div class="hero">{{ last[area]|number }} ₽</div>
+      <span>Медианная зарплата</span>
+    </div>
+    <dl>
+      <dt>За полгода</dt><dd>{{ stats.half|pct }}</dd>
+      <dt>За год</dt><dd>{{ stats.year|pct }}</dd>
+      <dt>С {{ history[0].label }}</dt><dd>{{ stats.total|pct }}</dd>
+    </dl>
+    <a href="{{ last.url }}" target="_blank" rel="noopener">Отчёт за {{ last.label }} ↗</a>
+  </aside>
+</section>
+<section class="pair">
+  <article class="panel">
+    <h2>Сравнение регионов</h2><p class="meta">{{ last.label }} · медиана, тыс. ₽ в месяц</p>
+    <div class="chart short"><canvas id="places" role="img" aria-label="Сравнение трёх групп регионов"></canvas></div>
+    <p class="insight">Медиана в Москве на <b>{{ stats.gap|number }} ₽</b> выше, чем в группе остальных регионов. Разница составляет {{ stats.gap_pct|pct }} к уровню этой группы.</p>
+  </article>
+  <article class="panel">
+    <h2>Изменения за полугодие</h2><p class="meta">{{ areas[area] }} · к предыдущему полугодию, %</p>
+    <div class="chart short"><canvas id="change" role="img" aria-label="Темпы роста и снижения по полугодиям"></canvas></div>
+    <p class="insight">Максимальный рост — <b>{{ stats.peak[0] }} ({{ stats.peak[1]|pct }})</b>, минимальное изменение — {{ stats.low[0] }} ({{ stats.low[1]|pct }}).</p>
+  </article>
+</section>
+<section class="panel">
+  <div class="flex"><h2>Зарплаты по направлениям</h2><a href="{{ reference.url }}" target="_blank" rel="noopener">Источник ↗</a></div>
+  <p class="meta">{{ reference.label }} · пять IT-направлений · медиана в ₽ за месяц</p>
+  <div class="scroll"><table>
+    <thead><tr><th>Направление</th>{% for key in cities %}<th>{{ areas[key] }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in roles %}<tr><th>{{ row.role }}</th>
+      {% for key in cities %}<td style="background:rgba(51,79,225,{{ (row[key] / 350000)**3 * 0.6 }})">{{ row[key]|number }}</td>{% endfor %}</tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <p>Среди пяти направлений у разработчиков самая высокая медиана во всех трёх группах. Чем темнее ячейка, тем выше зарплата.</p>
+</section>
+<section class="panel">
+  <details><summary style="cursor:pointer;font-weight:600">Данные и методика</summary>
+  <p>Участники сами указывают зарплаты в калькуляторе «Хабр Карьеры». Медиана делит упорядоченный ряд пополам. Общую медиану публикует источник. Состав участников меняется, поэтому динамика не показывает прибавку отдельного сотрудника. Инфляцию мы не учитываем.</p>
+  <p>I означает первое полугодие, II обозначает второе. Группа «Остальные регионы» исключает Москву и Санкт-Петербург. Объём выборки показывает, сколько зарплат учтено в отчёте по всей России за полугодие. Нажмите на период, чтобы открыть публикацию. Изменения рассчитаны по суммам в рублях с округлением до 0,1%.</p></details>
+  <div class="scroll"><table>
+    <thead><tr><th>Период</th>{% for name in areas.values() %}<th>{{ name }}, ₽</th>{% endfor %}<th title="Сколько зарплат учтено за полугодие">Объём выборки</th></tr></thead>
+    <tbody>{% for row in history|reverse %}<tr><th><a href="{{ row.url }}" target="_blank" rel="noopener">{{ row.label }} ↗</a></th>
+      {% for key in areas %}<td>{{ row[key]|number }}</td>{% endfor %}<td>{{ row.sample|number }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<script type="application/json" id="chart-data">{{ stats|tojson }}</script>
+<script defer src="/static/chart.umd.js"></script>
+<script defer src="/static/charts.js"></script>
+{% endblock %}
